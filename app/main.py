@@ -3,6 +3,9 @@ from contextlib import asynccontextmanager
 from app.middleware.gateway import APIGateway
 
 from fastapi import FastAPI
+from fastapi import status
+
+api_gateway = APIGateway()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -11,25 +14,33 @@ async def lifespan(app: FastAPI):
     The goal is to perform resource-intensive and/or
     time-intensive operations only once.
     """
-    gateway = APIGateway()
-    await gateway.startup()
+    # -- START --
+    # Get variables from Dockerfile
+    exchanges = list(map(lambda x: x.lower(), ["bybit"]))
+    topics = list(map(lambda x: x.lower(), ["book"]))
+    symbols = ["BTC/USDT"]
+    # -- END --
+    api_gateway.configure(exchanges, topics)
+    await api_gateway.prepare_exchanges(topics, symbols)
     yield
-    await gateway.shutdown()
+    await api_gateway.shutdown()
 
-# TODO
-# Clean because we're using two different object
-# for the same purpose
-# check whether other endpoints need it or not
-api_gateway = APIGateway()
 app = FastAPI(lifespan=lifespan, version="0.0.1")
-
-@app.get("/api/v1/exchanges/")
-def get_exchanges():
-    """Serves the exchanges currently supported by the application."""
-    return {"exchanges": list(api_gateway.supported_exchanges)}
 
 @app.get("/api/v1/topics/")
 async def get_topics():
     """Serves the topics currently being listened to by the application."""
-    response = await api_gateway.forward_request("/topics", exchange="bybit")
-    return {"topics": response}
+    return {"code": status.HTTP_200_OK,
+            "topics": api_gateway.events}
+
+@app.get("/api/v1/symbols/")
+async def get_symbols():
+    response = {name: exch.symbols for name, exch in api_gateway.exchanges.items()}
+    return {"code": status.HTTP_200_OK,
+            "symbols": response}
+
+@app.get("/api/v1/exchanges/")
+def get_exchanges():
+    """Serves the exchanges currently supported by the application."""
+    return {"code": status.HTTP_200_OK,
+            "exchanges": list(api_gateway.exchanges)}
