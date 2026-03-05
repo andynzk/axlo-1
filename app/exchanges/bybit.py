@@ -2,53 +2,54 @@ import json
 
 from app.exchanges import exchange
 
+from websocket import WebSocketConnectionClosedException
 from pybit.unified_trading import WebSocket
 
 KLINE_INTERVAL = 1 # min
 ORDER_BOOK_DEPTH = 50 # levels
 
+TOPICS_TO_METHODS = {
+    "book": "orderbook_stream",
+    "kline": "kline_stream"
+}
 
 class Bybit(exchange.Exchange):
     def __init__(self):
         super().__init__()
         # public endpoints don't require authentication
         self.ws = WebSocket(testnet=False, channel_type="linear")
-        # variable for state management
-        self.subscribed_topics: list[str] = []
 
-    @property
-    def subscriptions(self) -> list[str]:
-        return self.subscribed_topics
-    
-    def format_market(self, value: str) -> str:
-        return value.upper().replace("/", "")
+    async def startup(self, topics, symbols) -> None:
+        # meet Bybit requirements
+        symbols = set(map(lambda x: x.upper().replace("/", ""), symbols))
+        for topic in topics:
+            exch_method = getattr(self.ws, TOPICS_TO_METHODS[topic])
+            if topic == "kline":
+                exch_method(KLINE_INTERVAL, symbols, self.handle_ohlcv)
+            elif topic == "book":
+                exch_method(ORDER_BOOK_DEPTH, symbols, self.handle_order_book)
 
-    async def startup(self) -> None:
-        symbols = list(map(self.format_market, self.markets))
-        # 1 minute update
-        self.ws.kline_stream(KLINE_INTERVAL, symbols, self.handle_ohlcv)
-        # 50 levels of depth
-        self.ws.orderbook_stream(ORDER_BOOK_DEPTH, symbols, self.handle_order_book)
-        # updte list of subscriptions
-        self.subscribed_topics.append("kline")
-        self.subscribed_topics.append("orderbook")
+            self.subscriptions.add(topic)
+
+        self._symbols = symbols
         return None
 
     async def shutdown(self) -> None:
-        for topic in self.subscribed_topics:
-            self.ws.unsubscribe(topic)
+        for topic in self.subscriptions:
+            try:
+                self.ws.unsubscribe(topic)
+            except WebSocketConnectionClosedException:
+                pass
         return None
     
+    def handle_order_book(self, message):
+        pass
+
+    def handle_ohlcv(self, message):
+        pass
+
     async def get_topics(self) -> list[str]:
-        return self.subscribed_topics
-
-    def handle_order_book(self, message: dict):
-        # Forward to C++
-        pass
-
-    def handle_ohlcv(self, message: dict):
-        # Forward to C++
-        pass
+        return self.subscriptions
 
     def ping_server(self, retry=0) -> int:
         """Send every 10 seconds to maintain websocket connection."""
