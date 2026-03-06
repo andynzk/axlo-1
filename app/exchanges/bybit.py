@@ -16,11 +16,10 @@ TOPICS_TO_METHODS = {
 class Bybit(exchange.Exchange):
     def __init__(self):
         super().__init__()
-        # public endpoints don't require authentication
-        self.ws = WebSocket(testnet=False, channel_type="linear")
+        self.ws = None
 
     async def startup(self, topics, symbols) -> None:
-        # meet Bybit requirements
+        self.ws = WebSocket(testnet=False, channel_type="linear")
         symbols = set(map(lambda x: x.upper().replace("/", ""), symbols))
         for topic in topics:
             exch_method = getattr(self.ws, TOPICS_TO_METHODS[topic])
@@ -40,6 +39,10 @@ class Bybit(exchange.Exchange):
                 self.ws.unsubscribe(topic)
             except WebSocketConnectionClosedException:
                 pass
+        self.symbols.clear()
+        self.subscriptions.clear()
+        self.ws.exit()
+        assert self.ws.is_connected()is False
         return None
     
     def handle_order_book(self, message):
