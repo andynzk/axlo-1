@@ -40,8 +40,8 @@ async def get_symbols(exchange: str|None=None):
         response = ex_obj.symbols if ex_obj else []
     else:
         response = {name: exch.symbols for name, exch in api_gateway.exchanges.items()}
-    return {"code": status.HTTP_200_OK,
-            "symbols": response}
+        return {"code": status.HTTP_200_OK,
+                "symbols": response}
 
 @app.get("/api/v1/exchanges/")
 def get_exchanges():
