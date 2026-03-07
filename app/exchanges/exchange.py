@@ -23,3 +23,7 @@ class Exchange(ABC):
     @abstractmethod
     async def shutdown(self):
         pass
+
+    @abstractmethod
+    async def add_market_streams(self):
+        pass
