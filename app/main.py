@@ -57,7 +57,7 @@ async def add_market(market: NewMarket):
     try:
         market_state = await exchange.add_market_streams(market.name)
     except Exception:
-        market_state = MarketState.NOT_ADDED.value
+        market_state = MarketState.NOT_ADDED
         code = status.HTTP_500_INTERNAL_SERVER_ERROR
     else:
         # 200: exchange already tracks the market
