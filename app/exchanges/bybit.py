@@ -62,9 +62,7 @@ class Bybit(exchange.Exchange):
             except Exception:
                 return MarketState.NOT_ADDED
 
-        print(f"SYMBOLS BEFORE - {self._symbols}")
         self._symbols.add(market)
-        print(f"SYMBOLS AFTER {self._symbols}")
         return MarketState.ADDED
 
     def handle_order_book(self, message):
