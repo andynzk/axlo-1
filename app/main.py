@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from app.middleware.gateway import APIGateway
+from app.models.data import MarketState, NewMarket
 
 from fastapi import FastAPI
 from fastapi import status
@@ -43,6 +44,30 @@ async def get_symbols(exchange:str|None=None):
 
     return {"code": status.HTTP_200_OK,
             "symbols": response}
+
+@app.post("/api/v1/symbols")
+async def add_market(market: NewMarket):
+    exchange = api_gateway.exchanges.get(market.exchange, None)
+    if exchange is None:
+        return {
+            "status": MarketState.NOT_ADDED.value,
+            "code": status.HTTP_400_BAD_REQUEST,
+            "msg": f"Unsupported exchange: {market.exchange}"}
+
+    try:
+        market_state = await exchange.add_market_streams(market.name)
+    except Exception:
+        market_state = MarketState.NOT_ADDED.value
+        code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    else:
+        # 200: exchange already tracks the market
+        # 201: exchange starts tracking the market
+        code = status.HTTP_201_CREATED if market_state.ADDED else status.HTTP_200_OK
+
+    market_data = market.model_dump()
+    market_data.update({"status": market_state.value,
+                        "code": code})
+    return market_data
 
 @app.get("/api/v1/exchanges/")
 def get_exchanges():
