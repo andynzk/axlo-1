@@ -25,9 +25,9 @@ class Bybit(exchange.Exchange):
     def format_symbols(self, symbols: str | list[str]) -> str | list[str]:
         """Converts to a format supported by Bybit"""
         if isinstance(symbols, list):
-            symbols = list(map(lambda x: x.replace("/", "")))
+            symbols = list(map(lambda x: x.upper().replace("/", "")))
         else:
-            symbols = symbols.replace("/", "")
+            symbols = symbols.upper().replace("/", "")
         return symbols
 
     def subscribe_topic(self, topic, symbols):
