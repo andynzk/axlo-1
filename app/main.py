@@ -1,7 +1,12 @@
 from contextlib import asynccontextmanager
+import os
 
 from app.middleware.gateway import APIGateway
 from app.models.data import MarketState, NewMarket
+
+from dotenv import load_dotenv 
+
+load_dotenv()
 
 from fastapi import FastAPI
 from fastapi import status
@@ -15,12 +20,9 @@ async def lifespan(app: FastAPI):
     The goal is to perform resource-intensive and/or
     time-intensive operations only once.
     """
-    # -- START --
-    # Get variables from Dockerfile
-    exchanges = list(map(lambda x: x.lower(), ["bybit"]))
-    topics = list(map(lambda x: x.lower(), ["book"]))
-    symbols = ["BTC/USDT"]
-    # -- END --
+    exchanges = list(map(lambda x: x.lower(), os.getenv("EXCHANGES").split(',')))
+    topics = list(map(lambda x: x.lower(), os.getenv("TOPICS").split(',')))
+    symbols = os.getenv("SYMBOLS").split(",")
     api_gateway.configure(exchanges, topics)
     await api_gateway.prepare_exchanges(topics, symbols)
     yield
