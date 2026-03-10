@@ -1,5 +1,7 @@
 import pytest
 
+from app.exchanges.bybit import Bybit
+
 pytest_plugins = ('pytest_asyncio',)
 
 from app.middleware.gateway import APIGateway
@@ -24,3 +26,23 @@ class TestBybit:
     async def test_add_existing_market_to_streams(self, gateway_btc):
         res = await gateway_btc.exchanges["bybit"].add_market_streams("BTC/USDT")
         assert res == MarketState.EXISTING
+
+    @pytest.mark.parametrize("test_input, expected",
+                             [("BTC/USDT", "BTCUSDT"),
+                              ("BTCUSDT", "BTCUSDT"),
+                              pytest.param("BTC-USDT", "BTCUSDT",
+                                           marks=pytest.mark.xfail(reason="'-' not supported"))])
+    def test_format_symbols(self, test_input, expected):
+        assert Bybit().format_symbols(test_input) == expected
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("test_input, expected",
+                             [("BTC/USDT", MarketState.REMOVED),
+                              ("ETH/USDT", MarketState.REMOVED),
+                              # market already removed
+                              ("ETH/USDT", MarketState.NOT_FOUND),
+                              # market never tracked
+                              ("SOL/USDT", MarketState.NOT_FOUND)])
+    async def test_unsubscribe_topic(self, gateway_btc, test_input, expected):
+        exchange = gateway_btc.exchanges["bybit"]
+        assert await exchange.unsubscribe_topic(test_input) == expected

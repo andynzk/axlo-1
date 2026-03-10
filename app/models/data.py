@@ -14,3 +14,6 @@ class MarketState(Enum):
     ADDED = "success"
     NOT_ADDED = "failed"
     EXISTING = "success"
+    NOT_FOUND = "not found"
+    REMOVED = "success"
+    NOT_REMOVED = "failed"

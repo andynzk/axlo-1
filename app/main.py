@@ -69,6 +69,33 @@ async def add_market(market: NewMarket):
                         "code": code})
     return market_data
 
+@app.delete("/api/v1/symbols/{symbol}")
+async def remove_symbol(symbol: str, exchange:str|None=None):
+    exchanges = api_gateway.exchanges
+    if exchange:
+        exchanges &= {exchange}
+    if not exchanges:
+        return {"result": "ok",
+                "status": "failed",
+                "code": status.HTTP_400_BAD_REQUEST,
+                "msg": "Unsupported exchange or no exchange"}
+
+    data = {}
+    for name in exchanges:
+        market_state = await api_gateway.exchanges[name].unsubscribe_topic(symbol)
+        if market_state == MarketState.REMOVED:
+            code = status.HTTP_204_NO_CONTENT
+        # market is not tracked or already removed
+        elif market_state == MarketState.NOT_FOUND:
+            code = status.HTTP_404_NOT_FOUND
+        elif market_state == MarketState.NOT_REMOVED:
+            code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        # unexpected error
+        data[name] = {"status": market_state.value, "code": code}
+
+    return {"result": "ok",
+            "data": [data]}
+
 @app.get("/api/v1/exchanges/")
 def get_exchanges():
     """Serves the exchanges currently supported by the application."""
