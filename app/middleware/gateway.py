@@ -1,10 +1,9 @@
-from app.exchanges import binance, bybit
+from app.exchanges import bybit
 
 class APIGateway():
 
     endpoints = {"kline", "book"}
-    _exchanges = {"binance": binance.Binance(),
-                         "bybit": bybit.Bybit()}
+    _exchanges = {"bybit": bybit.Bybit()}
 
     def __init__(self):
         self.version = "v1"

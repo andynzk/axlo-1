@@ -17,12 +17,17 @@ class Bybit(exchange.Exchange):
         super().__init__()
         self.ws = None
 
+    @property
+    def subscriptions(self) -> set:
+        """Return live subscriptions"""
+        return set(self.ws.get_subscription_topics())
+
     def format_symbols(self, symbols: str | list[str]) -> str | list[str]:
         """Converts to a format supported by Bybit"""
         if isinstance(symbols, list):
-            symbols = list(map(lambda x: x.replace("/", "")))
+            symbols = list(map(lambda x: x.upper().replace("/", "")))
         else:
-            symbols = symbols.replace("/", "")
+            symbols = symbols.upper().replace("/", "")
         return symbols
 
     def subscribe_topic(self, topic, symbols):
@@ -42,16 +47,11 @@ class Bybit(exchange.Exchange):
         symbol = self.format_symbols(symbol)
         if symbol not in self.symbols:
             return MarketState.NOT_FOUND
-        _filter = ""
-        for sub in self.subscriptions:
-            _topic = TOPICS_TO_METHODS[sub].split("_")[0]
-            if _topic == "orderbook":
-                _filter = ORDER_BOOK_DEPTH
-            elif _topic == "kline":
-                _filter = KLINE_INTERVAL
-            ex_topic = ".".join([_topic, str(_filter), symbol])
+
+        all_subscriptions = list(filter(lambda x: symbol in x, self.subscriptions))
+        for sub in all_subscriptions:
             try:
-                self.ws.unsubscribe(ex_topic)
+                self.ws.unsubscribe(sub)
             except WebSocketException:
                 return MarketState.NOT_REMOVED
 
@@ -65,7 +65,6 @@ class Bybit(exchange.Exchange):
             # do not handle on purpose
             # make sure application is in valid state
             self.subscribe_topic(topic, symbols)
-            self.subscriptions.add(topic)
 
         self._symbols = symbols
         return None
@@ -86,7 +85,7 @@ class Bybit(exchange.Exchange):
         market = market.upper().replace("/", "")
         if market in self.symbols:
             return MarketState.EXISTING
-        for topic in self.subscriptions:
+        for topic in list(TOPICS_TO_METHODS):
             try:
                 self.subscribe_topic(topic, market)
             except Exception:
@@ -100,6 +99,3 @@ class Bybit(exchange.Exchange):
 
     def handle_ohlcv(self, message):
         pass
-
-    async def get_topics(self) -> list[str]:
-        return self.subscriptions

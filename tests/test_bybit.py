@@ -11,25 +11,25 @@ from app.models.data import MarketState
 def gateway_btc():
     gateway = APIGateway()
     gateway.configure(["bybit"], ["book"])
-    symbols = gateway.exchanges["bybit"].symbols
-    symbols.add("BTC/USDT")
     return gateway
 
 
 class TestBybit:
     @pytest.mark.asyncio
-    async def test_add_new_market_to_streams(self, gateway_btc):
-        res = await gateway_btc.exchanges["bybit"].add_market_streams("ETH/USDT")
-        assert res == MarketState.ADDED
-
-    @pytest.mark.asyncio
-    async def test_add_existing_market_to_streams(self, gateway_btc):
-        res = await gateway_btc.exchanges["bybit"].add_market_streams("BTC/USDT")
-        assert res == MarketState.EXISTING
+    @pytest.mark.parametrize("test_input, expected",
+                             [("ADA/USDT", MarketState.ADDED),
+                              ["BTC/USDT", MarketState.EXISTING]])
+    async def test_add_new_market_to_streams(self, gateway_btc, test_input, expected):
+        exchange = gateway_btc.exchanges["bybit"]
+        await gateway_btc.prepare_exchanges(["book"], ["ETH/USDT"])
+        assert await exchange.add_market_streams(test_input) == expected
+        assert await exchange.add_market_streams(test_input) == expected
 
     @pytest.mark.parametrize("test_input, expected",
                              [("BTC/USDT", "BTCUSDT"),
                               ("BTCUSDT", "BTCUSDT"),
+                              ("btc/usdt", "BTCUSDT"),
+                              ("btc/USDT", "BTCUSDT"),
                               pytest.param("BTC-USDT", "BTCUSDT",
                                            marks=pytest.mark.xfail(reason="'-' not supported"))])
     def test_format_symbols(self, test_input, expected):
