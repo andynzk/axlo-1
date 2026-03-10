@@ -28,6 +28,8 @@ class TestBybit:
     @pytest.mark.parametrize("test_input, expected",
                              [("BTC/USDT", "BTCUSDT"),
                               ("BTCUSDT", "BTCUSDT"),
+                              ("btc/usdt", "BTCUSDT"),
+                              ("btc/USDT", "BTCUSDT"),
                               pytest.param("BTC-USDT", "BTCUSDT",
                                            marks=pytest.mark.xfail(reason="'-' not supported"))])
     def test_format_symbols(self, test_input, expected):
