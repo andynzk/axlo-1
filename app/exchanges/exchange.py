@@ -1,22 +1,29 @@
-class Exchange:
+from abc import ABC, abstractmethod
+
+class Exchange(ABC):
     """Define the supported endpoints for an exchange"""
-    markets = ["BTC/USDT",
-               "ETH/USDT",
-               "SOL/USDT",]
-    
+
     def __init__(self):
-        self._rate_limit = None
+        self._subscribed_topics = set()
+        self._symbols = set()
 
     @property
-    def rate_limit(self) -> int:
-        return self._rate_limit
+    def subscriptions(self) -> set:
+        """Return live subscriptions"""
+        return self._subscribed_topics
 
-    @rate_limit.setter
-    def rate_limit(self, value: int) -> None:
-        self._rate_limit = value
+    @property
+    def symbols(self) -> set:
+        return self._symbols
 
+    @abstractmethod
     async def startup(self):
-        raise NotImplementedError
-    
+        pass
+
+    @abstractmethod
     async def shutdown(self):
-        raise NotImplementedError
+        pass
+
+    @abstractmethod
+    async def add_market_streams(self):
+        pass

@@ -1,40 +1,39 @@
-from app.exchanges import binance, bybit
+from app.exchanges import bybit
 
 class APIGateway():
-    exchanges = {
-        "binance": binance.Binance(),
-        "bybit": bybit.Bybit(),}
 
-    endpoints = {
-        "markets": "get_kline",
-        "book": "get_order_book",
-        "topics": "get_topics",
-    }
+    endpoints = {"kline", "book"}
+    _exchanges = {"bybit": bybit.Bybit()}
 
     def __init__(self):
         self.version = "v1"
 
     @property
-    def supported_exchanges(self) -> dict:
+    def exchanges(self) -> dict:
         """Return supported exchanges"""
-        return self.exchanges
-    
-    async def startup(self):
-        for _, exch in self.exchanges.items():
-            await exch.startup()
+        return self._exchanges
 
-    async def shutdown(self):
+    @property
+    def events(self) -> set:
+        results = set()
+        for _, exch in self.exchanges.items():
+            results |= exch.subscriptions
+        return results
+
+    def configure(self, exchanges: list[str], topics: list[str]) -> None:
+        for unwanted in set(self.exchanges).difference(exchanges):
+            del self.exchanges[unwanted]
+        self.endpoints = set(self.endpoints).intersection(topics)
+
+    async def prepare_exchanges(self, topics: list[str], symbols: list[str]) -> None:
+        for _, exch in self.exchanges.items():
+            try:
+                await exch.startup(topics, symbols)
+            except Exception as e:
+                #TODO
+                # handle it
+                print(e)
+
+    async def shutdown(self) -> None:
         for _, exch in self.exchanges.items():
             await exch.shutdown()
-
-    def is_request_valid(self, exch: str, endpoint: str) -> bool:
-        return self.endpoints.get(endpoint) and self.exchanges.get(exch)
-
-    async def forward_request(self, endpoint: str, exchange="", **kwargs):
-        endpoint = endpoint.lower().removeprefix('/')
-        exchange = exchange.lower()
-        if not self.is_request_valid(exchange, endpoint):
-            return None
-        method: callable = getattr(self.exchanges[exchange], self.endpoints[endpoint])
-        response = await method(**kwargs)
-        return response

@@ -1,60 +1,101 @@
-import json
-
 from app.exchanges import exchange
+from app.models.data import MarketState
 
+from websocket import WebSocketException
 from pybit.unified_trading import WebSocket
 
 KLINE_INTERVAL = 1 # min
 ORDER_BOOK_DEPTH = 50 # levels
 
+TOPICS_TO_METHODS = {
+    "book": "orderbook_stream",
+    "kline": "kline_stream"
+}
 
 class Bybit(exchange.Exchange):
     def __init__(self):
         super().__init__()
-        # public endpoints don't require authentication
-        self.ws = WebSocket(testnet=False, channel_type="linear")
-        # variable for state management
-        self.subscribed_topics: list[str] = []
+        self.ws = None
 
     @property
-    def subscriptions(self) -> list[str]:
-        return self.subscribed_topics
-    
-    def format_market(self, value: str) -> str:
-        return value.upper().replace("/", "")
+    def subscriptions(self) -> set:
+        """Return live subscriptions"""
+        return set(self.ws.get_subscription_topics())
 
-    async def startup(self) -> None:
-        symbols = list(map(self.format_market, self.markets))
-        # 1 minute update
-        self.ws.kline_stream(KLINE_INTERVAL, symbols, self.handle_ohlcv)
-        # 50 levels of depth
-        self.ws.orderbook_stream(ORDER_BOOK_DEPTH, symbols, self.handle_order_book)
-        # updte list of subscriptions
-        self.subscribed_topics.append("kline")
-        self.subscribed_topics.append("orderbook")
+    def format_symbols(self, symbols: str | list[str]) -> str | list[str]:
+        """Converts to a format supported by Bybit"""
+        if isinstance(symbols, list):
+            symbols = list(map(lambda x: x.upper().replace("/", "")))
+        else:
+            symbols = symbols.upper().replace("/", "")
+        return symbols
+
+    def subscribe_topic(self, topic, symbols):
+        """Subscribe to events of a topic of interest"""
+        exch_method = getattr(self.ws, TOPICS_TO_METHODS[topic])
+        try:
+            if topic == "kline":
+                exch_method(KLINE_INTERVAL, symbols, self.handle_ohlcv)
+            elif topic == "book":
+                exch_method(ORDER_BOOK_DEPTH, symbols, self.handle_order_book)
+        except Exception as e:
+            if "You have already subscribed to this topic" not in e.args[0]:
+                raise e
+
+    async def unsubscribe_topic(self, symbol: str) -> MarketState:
+        """Unsubscribe to events of a topic of interest"""
+        symbol = self.format_symbols(symbol)
+        if symbol not in self.symbols:
+            return MarketState.NOT_FOUND
+
+        all_subscriptions = list(filter(lambda x: symbol in x, self.subscriptions))
+        for sub in all_subscriptions:
+            try:
+                self.ws.unsubscribe(sub)
+            except WebSocketException:
+                return MarketState.NOT_REMOVED
+
+        self._symbols.remove(symbol)
+        return MarketState.REMOVED
+
+    async def startup(self, topics, symbols) -> None:
+        self.ws = WebSocket(testnet=False, channel_type="linear")
+        symbols = set(map(lambda x: x.upper().replace("/", ""), symbols))
+        for topic in topics:
+            # do not handle on purpose
+            # make sure application is in valid state
+            self.subscribe_topic(topic, symbols)
+
+        self._symbols = symbols
         return None
 
     async def shutdown(self) -> None:
-        for topic in self.subscribed_topics:
-            self.ws.unsubscribe(topic)
+        for topic in self.subscriptions:
+            try:
+                self.ws.unsubscribe(topic)
+            except WebSocketException:
+                pass
+        self.symbols.clear()
+        self.subscriptions.clear()
+        self.ws.exit()
+        assert self.ws.is_connected() is False
         return None
-    
-    async def get_topics(self) -> list[str]:
-        return self.subscribed_topics
 
-    def handle_order_book(self, message: dict):
-        # Forward to C++
+    async def add_market_streams(self, market: str) -> MarketState:
+        market = market.upper().replace("/", "")
+        if market in self.symbols:
+            return MarketState.EXISTING
+        for topic in list(TOPICS_TO_METHODS):
+            try:
+                self.subscribe_topic(topic, market)
+            except Exception:
+                return MarketState.NOT_ADDED
+
+        self._symbols.add(market)
+        return MarketState.ADDED
+
+    def handle_order_book(self, message):
         pass
 
-    def handle_ohlcv(self, message: dict):
-        # Forward to C++
+    def handle_ohlcv(self, message):
         pass
-
-    def ping_server(self, retry=0) -> int:
-        """Send every 10 seconds to maintain websocket connection."""
-        if retry > 2:
-            return 1
-        response = self.ws.send(json.dumps({"op": "ping"}))
-        if not response["success"]:
-            self.ping_server(retry + 1)
-        return 0
