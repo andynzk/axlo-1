@@ -1,5 +1,7 @@
 from app.exchanges import exchange
 from app.models.data import MarketState
+import market_pb2
+import metrics
 
 from websocket import WebSocketException
 from pybit.unified_trading import WebSocket
@@ -95,7 +97,22 @@ class Bybit(exchange.Exchange):
         return MarketState.ADDED
 
     def handle_order_book(self, message):
-        pass
+        """Manages updates to an order book"""
+        ob_message = market_pb2.OrderBook(
+            asks=[market_pb2.OrderEntry(values=row) for row in message["data"]['a']],
+            bids=[market_pb2.OrderEntry(values=row) for row in message["data"]['b']],
+            symbol = message["data"]['s'],
+            timestamp = message["cts"],
+        )
+        try:
+            metrics.processOrderBook(ob_message.SerializeToString())
+        except Exception:
+            #TODO
+            # handle properly
+            pass
+        else:
+            # send message to caching layer
+            pass
 
     def handle_ohlcv(self, message):
         pass
