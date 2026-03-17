@@ -4,7 +4,6 @@ package MarketData;
 enum ImbalanceType {
     ASKS = 0;
     BIDS = 1;
-    EVEN = 2;
 }
 
 message OrderEntry {
@@ -19,10 +18,12 @@ message OrderBook {
 }
 
 message OutputMetrics {
-        string symbol = 1;
-        double spread = 2;
-        int64 total_depth_bids = 3;
-        int64 total_depth_asks = 4;
-        int64 timestamp = 5;
-        ImbalanceType liquidity_imbalance = 6;
+    string symbol = 1;
+    double best_bid = 2;
+    double best_ask = 3;
+    double spread = 4;
+    double total_depth_bids = 5;
+    double total_depth_asks = 6;
+    int64 timestamp = 7;
+    ImbalanceType liquidity_imbalance = 8;
 }
