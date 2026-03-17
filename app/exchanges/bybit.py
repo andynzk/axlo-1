@@ -109,7 +109,7 @@ class Bybit(exchange.Exchange):
             timestamp = message["cts"],
         )
         try:
-            ob_metrics = metrics.processOrderBook(ob_message.SerializeToString())
+            ob_metrics = metrics.get_metrics(ob_message.SerializeToString())
         except metrics.MetricsValueError as e:
             logger.error("Metrics error: %s", e)
         else:
