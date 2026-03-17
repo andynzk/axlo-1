@@ -15,16 +15,18 @@ RUN pip install --no-cache-dir pybind11 protobuf
 
 WORKDIR /packages
 
-COPY packages/market.proto packages/metrics.cpp packages/CMakeLists.txt ./
+COPY packages/include/metrics.hpp ./include/
+COPY packages/src/metrics.cpp ./src/
+COPY packages/src/bridge.cpp ./src/
+COPY packages/market.proto ./
+COPY packages/CMakeLists.txt ./
 
-WORKDIR /
+RUN protoc --proto_path=. \
+    --python_out=. \ 
+    --cpp_out=. \ 
+    market.proto
 
-RUN protoc --proto_path=/packages \
-    --python_out=/packages \ 
-    --cpp_out=/packages \ 
-    /packages/market.proto
-
-WORKDIR /packages
+# Build
 
 RUN mkdir build && cd build && \
     cmake -Dpybind11_DIR=$(python3 -m pybind11 --cmakedir) .. && \
@@ -50,8 +52,6 @@ ENV PYTHONPATH="${PYTHONPATH}:/app/packages/build:/app/packages"
 
 RUN mkdir -p packages/build
 
-# 3. Récupérer les fichiers en préservant la structure demandée
-# Copy .so file in folder /packages/build/
 COPY --from=builder /packages/build/*.so ./packages/build/
 
 # Copy headers and sources generated into folder /packages

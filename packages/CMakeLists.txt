@@ -5,23 +5,29 @@ set(PYBIND11_FINDPYTHON ON)
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Detect packages
 find_package(pybind11 REQUIRED)
 find_package(Protobuf REQUIRED)
 
+# Include the header file (where metrics.hpp is located)
+include_directories(include)
+
+# Generating C++ source code from .proto files
 protobuf_generate_cpp(PROTO_SRCS PROTO_HDRS market.proto)
 
+# Compile the logic (metrics.cpp) and the Python bridge (bridge.cpp)
 pybind11_add_module(metrics 
-    metrics.cpp 
+    src/metrics.cpp 
+    src/bridge.cpp
     ${PROTO_SRCS}
 )
 
-# Include headers
 target_include_directories(metrics PRIVATE 
-    ${CMAKE_CURRENT_BINARY_DIR} # location of .pb.h files
+    ${CMAKE_CURRENT_BINARY_DIR}
     ${Protobuf_INCLUDE_DIRS}
+    include
 )
 
-# Linking libraries (Linker)
 target_link_libraries(metrics PRIVATE 
     ${Protobuf_LIBRARIES}
 )
