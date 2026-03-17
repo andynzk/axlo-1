@@ -1,34 +1,24 @@
-#include <iostream>
 #include <numeric>
 #include <stdexcept>
 #include <string>
-#include <google/protobuf/repeated_field.h>
-#include <pybind11/pybind11.h>
-#include "market.pb.h"
-
-namespace py = pybind11;
-using namespace std;
-using OrderEntries = google::protobuf::RepeatedPtrField<MarketData::OrderEntry>;
-// Custom exception
-static py::exception<std::runtime_error> metrics_value_error;
-
+#include "metrics.hpp"
 
 double getTotalDepth(const OrderEntries& entries) {
-    return accumulate(entries.begin(), entries.end(), 0.0,
+    return std::accumulate(entries.begin(), entries.end(), 0.0,
         [](double currSize, const MarketData::OrderEntry& entry) {
-            return currSize + stod(entry.values(1));
+            return currSize + std::stod(entry.values(1));
         });
 }
 
-py::bytes processOrderBook(const string& data) {
+string processOrderBook(const std::string& data) {
     MarketData::OrderBook ob;
     if (!ob.ParseFromString(data)) {
         // message couldn't be decoded properly
-        return py::bytes("");
+        return "";
     }
     // check that both price and amount are set
     if (ob.asks_size() < 1 || ob.bids_size() < 1) {
-        return py::bytes("");
+        return "";
     }
     double bidPrice = std::stod(ob.bids(0).values(0));
     double askPrice = std::stod(ob.asks(0).values(0));
@@ -46,16 +36,9 @@ py::bytes processOrderBook(const string& data) {
     om.set_total_depth_asks(askDepth);
     om.set_timestamp(ob.timestamp());
     om.set_liquidity_imbalance(imb);
-    string serialized_om;
+    std::string serialized_om;
     if (!om.SerializeToString(&serialized_om)) {
         throw std::runtime_error("Failed to serialize OutputMetrics");;
     }
-    // serialize data to bytes
-    return py::bytes(serialized_om);
-}
-
-PYBIND11_MODULE(metrics, m, py::mod_gil_not_used()) {
-    py::register_exception<std::runtime_error>(m, "MetricsValueError");
-    m.doc() = ""; // optional module docstring
-    m.def("processOrderBook", &processOrderBook, "A function to get the metrics of an order book");
+    return serialized_om;
 }
