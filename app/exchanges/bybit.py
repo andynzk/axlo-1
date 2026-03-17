@@ -1,3 +1,5 @@
+import logging
+
 from app.exchanges import exchange
 from app.models.data import MarketState
 import market_pb2
@@ -5,6 +7,8 @@ import metrics
 
 from websocket import WebSocketException
 from pybit.unified_trading import WebSocket
+
+logger = logging.getLogger("app.bybit.metrics")
 
 KLINE_INTERVAL = 1 # min
 ORDER_BOOK_DEPTH = 50 # levels
@@ -105,11 +109,9 @@ class Bybit(exchange.Exchange):
             timestamp = message["cts"],
         )
         try:
-            metrics.processOrderBook(ob_message.SerializeToString())
-        except Exception:
-            #TODO
-            # handle properly
-            pass
+            ob_metrics = metrics.processOrderBook(ob_message.SerializeToString())
+        except metrics.MetricsValueError as e:
+            logger.error("Metrics error: %s", e)
         else:
             # send message to caching layer
             pass
