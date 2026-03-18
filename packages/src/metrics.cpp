@@ -2,11 +2,12 @@
 #include <stdexcept>
 #include <string>
 #include "metrics.hpp"
+#include "market.pb.h"
 
 double getTotalDepth(const OrderEntries& entries) {
     return std::accumulate(entries.begin(), entries.end(), 0.0,
         [](double currSize, const MarketData::OrderEntry& entry) {
-            return currSize + std::stod(entry.values(1));
+            return entry.values_size() > 1 ? currSize + std::stod(entry.values(1)) : currSize;
         });
 }
 
