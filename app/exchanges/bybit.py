@@ -1,6 +1,7 @@
 import logging
 
 from app.exchanges import exchange
+from app.middleware.cache import redis
 from app.models.data import MarketState
 import market_pb2
 import metrics
@@ -102,19 +103,20 @@ class Bybit(exchange.Exchange):
 
     def handle_order_book(self, message):
         """Manages updates to an order book"""
+        symbol = message["data"]['s']
         ob_message = market_pb2.OrderBook(
             asks=[market_pb2.OrderEntry(values=row) for row in message["data"]['a']],
             bids=[market_pb2.OrderEntry(values=row) for row in message["data"]['b']],
-            symbol = message["data"]['s'],
-            timestamp = message["cts"],
+            symbol=symbol,
+            timestamp=message["cts"],
         )
         try:
             ob_metrics = metrics.get_metrics(ob_message.SerializeToString())
         except metrics.MetricsValueError as e:
             logger.error("Metrics error: %s", e)
         else:
-            # send message to caching layer
-            pass
+            redis.push_to_stream(f"bybit:book:{symbol.upper().replace("/", "")}",
+                                 ob_metrics)
 
     def handle_ohlcv(self, message):
         pass
