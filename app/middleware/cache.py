@@ -32,7 +32,6 @@ class RedisLayer:
 
     def push_to_stream(self, stream_topic: str, data: dict[str, bytes]) -> bytes:
         """Push a protobuf message to the cache"""
-        stream_topic = stream_topic.upper()
         response = None
         try:
             response = self.client.xadd(stream_topic, {"data": data})
