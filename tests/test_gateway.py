@@ -5,7 +5,7 @@ from app.middleware.gateway import APIGateway
 @pytest.fixture
 def bybit_gateway_two():
     gateway = APIGateway()
-    gateway.configure(["bybit"], ["book", "kline"])
+    gateway.configure(["bybit"], ["book"])
     return gateway
 
 class TestGateway:

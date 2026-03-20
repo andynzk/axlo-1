@@ -2,7 +2,7 @@ from app.exchanges import bybit
 
 class APIGateway():
 
-    endpoints = {"kline", "book"}
+    endpoints = {"book"}
     _exchanges = {"bybit": bybit.Bybit()}
 
     def __init__(self):

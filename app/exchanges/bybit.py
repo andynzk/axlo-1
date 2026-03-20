@@ -11,12 +11,10 @@ from pybit.unified_trading import WebSocket
 
 logger = logging.getLogger("app.bybit.metrics")
 
-KLINE_INTERVAL = 1 # min
 ORDER_BOOK_DEPTH = 50 # levels
 
 TOPICS_TO_METHODS = {
     "book": "orderbook_stream",
-    "kline": "kline_stream"
 }
 
 class Bybit(exchange.Exchange):
@@ -41,9 +39,7 @@ class Bybit(exchange.Exchange):
         """Subscribe to events of a topic of interest"""
         exch_method = getattr(self.ws, TOPICS_TO_METHODS[topic])
         try:
-            if topic == "kline":
-                exch_method(KLINE_INTERVAL, symbols, self.handle_ohlcv)
-            elif topic == "book":
+            if topic == "book":
                 exch_method(ORDER_BOOK_DEPTH, symbols, self.handle_order_book)
         except Exception as e:
             if "You have already subscribed to this topic" not in e.args[0]:
