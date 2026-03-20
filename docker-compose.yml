@@ -8,13 +8,22 @@
 # database or a cache. For examples, see the Awesome Compose repository:
 # https://github.com/docker/awesome-compose
 services:
+  cache:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
   server:
     build:
       context: .
     env_file:
       - app/.env
+    depends_on:
+      - cache
     ports:
       - 8000
+    volumes:
+      - /app/packages/build  # protects /build
+      - /app/opt/venv        # protects Python virtual environment
 
 # The commented out section below is an example of how to define a PostgreSQL
 # database that your application can use. `depends_on` tells Docker Compose to

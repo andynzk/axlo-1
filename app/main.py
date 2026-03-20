@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import os
 
+from app.middleware.cache import redis
 from app.middleware.gateway import APIGateway
 from app.models.data import MarketState, NewMarket
 
@@ -23,6 +24,7 @@ async def lifespan(app: FastAPI):
     exchanges = list(map(lambda x: x.lower(), os.getenv("EXCHANGES").split(',')))
     topics = list(map(lambda x: x.lower(), os.getenv("TOPICS").split(',')))
     symbols = os.getenv("SYMBOLS").split(",")
+    redis.connect()
     api_gateway.configure(exchanges, topics)
     await api_gateway.prepare_exchanges(topics, symbols)
     yield
