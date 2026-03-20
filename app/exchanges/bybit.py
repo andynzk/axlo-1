@@ -115,8 +115,7 @@ class Bybit(exchange.Exchange):
         except metrics.MetricsValueError as e:
             logger.error("Metrics error: %s", e)
         else:
-            redis.push_to_stream(f"bybit:book:{symbol.upper().replace("/", "")}",
-                                 ob_metrics)
+            redis.push_to_stream(f"bybit:book:{self.format_symbols(symbol)}", ob_metrics)
 
     def handle_ohlcv(self, message):
         pass
