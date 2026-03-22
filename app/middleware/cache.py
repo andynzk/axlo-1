@@ -1,9 +1,8 @@
 import os
 
-from dotenv import load_dotenv
-from redis import ConnectionError, DataError, Redis
+import metrics
 
-load_dotenv()
+from redis import ConnectionError, DataError, Redis
 
 class RedisLayer:
     def __init__(self):
@@ -38,6 +37,26 @@ class RedisLayer:
         except DataError:
             print(f"Could not push data to topic {stream_topic}")
         return response
+
+    def get_streams_range(self, topic, start_ts, end_ts) -> dict:
+        results = []
+        try:
+            results = self.client.xrange(topic, start_ts, end_ts)
+        except Exception:
+            pass
+        if not results:
+            return {}
+        # Remove Redis ID
+        # Get value of the key data, returned as bytes
+        results = list(map(lambda x: x[1][b'data'], results))
+        stats = metrics.compute_stats(results)
+        return {
+            "ask_evolution_pct": stats.askEvolutionPct,
+            "bid_evolution_pct": stats.bidEvolutionPct,
+            "spread": {"min": stats.minSpread, "max": stats.maxSpread},
+            "bid_imbalance_count": stats.bidImbalanceCount,
+            "ask_imbalance_count": stats.askImbalanceCount
+        }
 
 # Singleton
 redis = RedisLayer()
