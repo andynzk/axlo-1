@@ -58,3 +58,62 @@ TEST(MetricsSecurity, TestIncompleteOrderEntry) {
 
     EXPECT_DOUBLE_EQ(getTotalDepth(entries), 0.0);
 }
+
+std::string createSerializedMsg(double bid, double ask, double depthBids, double depthAsks) {
+    MarketData::OutputMetrics m;
+    m.set_best_bid(bid);
+    m.set_best_ask(ask);
+    m.set_total_depth_bids(depthBids);
+    m.set_total_depth_asks(depthAsks);
+    
+    std::string out;
+    m.SerializeToString(&out);
+    return out;
+}
+
+class MetricsTest : public ::testing::Test {
+protected:
+};
+
+TEST_F(MetricsTest, TestSpreadCalculation) {
+    std::vector<std::string> data;
+    data.push_back(createSerializedMsg(100.0, 105.0, 10, 10));
+    data.push_back(createSerializedMsg(100.0, 102.0, 10, 10));
+    data.push_back(createSerializedMsg(100.0, 108.0, 10, 10));
+
+    auto stats = computeDescriptiveStats(data);
+
+    EXPECT_NEAR(stats.minSpread, 0.0196, 1e-2);
+    EXPECT_NEAR(stats.maxSpread, 0.0740, 1e-2);
+}
+
+TEST_F(MetricsTest, TestPriceEvolution) {
+    std::vector<std::string> data;
+    data.push_back(createSerializedMsg(110.0, 115.0, 10, 10));
+    data.push_back(createSerializedMsg(105.0, 110.0, 10, 10)); 
+    data.push_back(createSerializedMsg(100.0, 105.0, 10, 10));
+
+    auto stats = computeDescriptiveStats(data);
+
+    EXPECT_NEAR(stats.bidEvolutionPct, 0.1000, 1e-2);
+    EXPECT_NEAR(stats.askEvolutionPct, 0.0952, 1e-2);
+}
+
+TEST_F(MetricsTest, TestBookImbalance) {
+    std::vector<std::string> data;
+    data.push_back(createSerializedMsg(100, 101, 200, 100));
+    data.push_back(createSerializedMsg(100, 101, 50, 150));
+    data.push_back(createSerializedMsg(100, 101, 300, 50));
+
+    auto stats = computeDescriptiveStats(data);
+
+    EXPECT_EQ(stats.bidImbalanceCount, 2);
+    EXPECT_EQ(stats.askImbalanceCount, 1);
+}
+
+TEST_F(MetricsTest, TestEmptyData) {
+    std::vector<std::string> data;
+    auto stats = computeDescriptiveStats(data);
+
+    EXPECT_DOUBLE_EQ(stats.bidEvolutionPct, 0.0);
+}
