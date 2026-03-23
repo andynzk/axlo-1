@@ -15,6 +15,10 @@ This project implements a high-performance data pipeline designed to ingest, pro
 `git clone https://github.com/andynzk/axlo-1.git `
 `cd axlo-1`
 
+### Set up environment variables
+Clone the example environment file and adjust values if necessary
+`cp app/.env.example app/.env`
+
 ### Build and start the stackThis command compiles the C++ module, installs Python dependencies, and starts the services (Redis + API).
 `docker compose up --build -d`
 
