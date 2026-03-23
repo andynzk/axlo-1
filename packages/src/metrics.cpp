@@ -52,7 +52,7 @@ AggregateStats computeDescriptiveStats(const vector<string>& data) {
     m.Clear();
     m.ParseFromString(data.front());
     // set variables from first decoded message
-    double firstBid = m.best_bid(), firstAsk = m.best_ask();
+    double lastBid = m.best_bid(), lastAsk = m.best_ask();
     double minSpread = 100.0, maxSpread = 0.0;
     int bidImbalance = 0, askImbalance = 0;
     for (const auto& d : data) {
@@ -67,7 +67,7 @@ AggregateStats computeDescriptiveStats(const vector<string>& data) {
         maxSpread = std::max(maxSpread, spread);
     }
     // use data of the last message from iteration
-    double lastBid = m.best_bid(), lastAsk = m.best_ask();
+    double firstBid = m.best_bid(), firstAsk = m.best_ask();
     // evolution of bid and ask over time
     double bidEvolution = (lastBid / firstBid) - 1.0;
     double askEvolution = (lastAsk / firstAsk) - 1.0;
