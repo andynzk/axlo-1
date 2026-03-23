@@ -134,5 +134,7 @@ async def get_metrics(exchange: Annotated[str, Path(title="The name of the excha
         response.code = status.HTTP_503_SERVICE_UNAVAILABLE
         response.detail = "An error occured. Try again later."
     else:
+        # Enrich response with input
+        stats.update(exchange=exchange, event=event, market=market)
         response.data = stats
     return response
