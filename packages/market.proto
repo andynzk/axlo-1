@@ -1,0 +1,29 @@
+syntax = "proto3";
+package MarketData;
+
+enum ImbalanceType {
+    ASKS = 0;
+    BIDS = 1;
+}
+
+message OrderEntry {
+    repeated string values = 1;
+}
+
+message OrderBook {
+    repeated OrderEntry asks = 1;
+    repeated OrderEntry bids = 2;
+    string symbol = 3;
+    int64 timestamp = 4;
+}
+
+message OutputMetrics {
+    string symbol = 1;
+    double best_bid = 2;
+    double best_ask = 3;
+    double spread = 4;
+    double total_depth_bids = 5;
+    double total_depth_asks = 6;
+    int64 timestamp = 7;
+    ImbalanceType liquidity_imbalance = 8;
+}
