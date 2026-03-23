@@ -111,10 +111,8 @@ def get_exchanges():
          response_model_exclude_unset=True)
 async def get_metrics(exchange: Annotated[str, Path(title="The name of the exchange, eg bybit")],
                       event: Annotated[str, Path(title="The event type on the exchange, eg book")],
-                      market: Annotated[str,Path(title="The market of interest, eg BTC-USDT")],
-                      start_ts:str|None="-",
-                      end_ts:str|None="+"):
-    response = DataResponse(status="succes", code=status.HTTP_200_OK)
+                      market: Annotated[str,Path(title="The market of interest, eg BTC-USDT")]):
+    response = DataResponse(status="success", code=status.HTTP_200_OK)
     if not (exchange in list(api_gateway.exchanges) and
             market in api_gateway.exchanges[exchange].symbols):
         response.status = "failed"
@@ -124,7 +122,7 @@ async def get_metrics(exchange: Annotated[str, Path(title="The name of the excha
 
     stream_events = to_stream_topic(exchange, event, market)
     try:
-        stats = redis.get_descriptive_stats(stream_events, start_ts, end_ts)
+        stats = redis.get_descriptive_stats(stream_events)
     except (ConnectionError, TimeoutError):
         response.status = "failed"
         response.code = status.HTTP_503_SERVICE_UNAVAILABLE
