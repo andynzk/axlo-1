@@ -15,6 +15,7 @@ class APIGateway():
 
     @property
     def events(self) -> set:
+        """Return the events"""
         results = set()
         for _, exch in self.exchanges.items():
             results |= exch.subscriptions
@@ -27,13 +28,9 @@ class APIGateway():
 
     async def prepare_exchanges(self, topics: list[str], symbols: list[str]) -> None:
         for _, exch in self.exchanges.items():
-            try:
-                await exch.startup(topics, symbols)
-            except Exception as e:
-                #TODO
-                # handle it
-                print(e)
+            await exch.startup(topics, symbols)
 
     async def shutdown(self) -> None:
+        """Teardown routine"""
         for _, exch in self.exchanges.items():
             await exch.shutdown()
