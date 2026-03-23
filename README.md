@@ -10,24 +10,38 @@ This project implements a high-performance data pipeline designed to ingest, pro
 * **Framework:** FastAPI, Uvicorn
 * **DevOps:** Docker Multi-stage builds
 
+## 3. Getting Started
+### Clone the repository
+`git clone https://github.com/andynzk/axlo-1.git `
+`cd axlo-1`
 
-## 3. Architectural Decisions
+### Build and start the stackThis command compiles the C++ module, installs Python dependencies, and starts the services (Redis + API).
+`docker compose up --build -d`
 
-### A. Data Serialization: Protocol Buffers (Protobuf)
+This command stops the system
+`docker compose down`
+
+### Access the API
+This command lets you view the interactive Swagger documentation
+Open `http://localhost:8000/docs`
+
+## 4. Architectural Decisions
+
+### Data Serialization: Protocol Buffers (Protobuf)
 * **Decision:** Use Google Protobuf instead of JSON for data transport.
 * **Rationale:** JSON parsing is a known bottleneck in Python. Protobuf provides a **reduction in message size** and offers a strict schema contract (`market.proto`), ensuring type safety between the C++ producer and Python consumers.
 
-### B. Transport Layer: Redis Streams (`XREVRANGE`)
+### Transport Layer: Redis Streams (`XREVRANGE`)
 * **Decision:** Use Redis Streams as a message bus with a rolling buffer (`MAXLEN`).
 * **Rationale:** Unlike Pub/Sub, Streams provide **temporal persistence**. By using `XREVRANGE` in the API, we prioritize **LIFO (Last-In, First-Out)** access.
 * **Trade-off:** This "On-the-fly" aggregation model avoids the complexity of a permanent Time-Series Database (TSDB) while ensuring the API always serves the most recent market state (the "Live" window).
 
-### C. Processing: C++ Hybrid Engine (Pybind11)
+### Processing: C++ Hybrid Engine (Pybind11)
 * **Decision:** Embed a C++ analytics module into the FastAPI application.
 * **Rationale:** * **Memory Efficiency:** The C++ aggregator uses a **Zero-Allocation pattern** by reusing a single Protobuf object with `.Clear()` during iterations.
     * **Concurrency:** By using `py::mod_gil_not_used()`, the C++ engine executes outside the Python Global Interpreter Lock, allowing the API to handle multiple concurrent requests without blocking.
 
-## 4. Data Flow & Transformation
+## 5. Data Flow & Transformation
 
 1.  **Ingestion:** Python WebSocket client receives raw JSON, converts it to Protobuf, and pushes to Redis (`XADD`).
 2.  **Retrieval:** FastAPI receives a GET request and pulls the last $N$ binary messages via `XREVRANGE`.
@@ -36,7 +50,7 @@ This project implements a high-performance data pipeline designed to ingest, pro
     * It computes the **Spread Evolution (%)**, **Min/Max Spreads**, and **Volume Imbalance**.
 4.  **Response:** The structured `AggregateStats` object is returned to the user as JSON.
 
-## 5. Performance & Reliability
+## 6. Performance & Reliability
 
 ### Optimization Highlights
 * **Pointer Management:** The C++ module avoids unnecessary copies by using `const std::vector<std::string>&` for input.
@@ -44,3 +58,16 @@ This project implements a high-performance data pipeline designed to ingest, pro
 
 ### Quality Assurance
 * **Unit Testing:** A dedicated suite using **GoogleTest (GTest)** validates the math logic independently of the network stack.
+
+## 7. Testing Strategy
+### C++ Core Logic Tests (Unit Testing)
+The analytics engine is tested in isolation using GoogleTest (GTest). These tests simulate Protobuf message streams to validate mathematical calculations without network latency.
+
+* **Spread Calculation:**: Ensures min_spread and max_spread are accurately captured within a given data window.
+
+* **Market Evolution:**: Validates the percentage change logic while respecting the reverse chronological order of XREVRANGE.
+
+* **Volume Imbalance:**: Tests the detection of volume surplus (Buyers vs. Sellers) across multiple frames.
+
+### Python API & Integration Tests (Functional Testing)
+Using Pytest and Httpx, these tests verify that the FastAPI server communicates correctly with the binary module and Redis.
