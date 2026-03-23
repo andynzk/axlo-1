@@ -1,7 +1,7 @@
 import logging
 
 from app.exchanges import exchange
-from app.middleware.cache import redis
+from app.middleware.cache import redis, to_stream_topic
 from app.models.data import MarketState
 import market_pb2
 import metrics
@@ -111,7 +111,7 @@ class Bybit(exchange.Exchange):
         except metrics.MetricsValueError as e:
             logger.error("Metrics error: %s", e)
         else:
-            redis.push_to_stream(f"bybit:book:{self.format_symbols(symbol)}", ob_metrics)
+            redis.push_to_stream(to_stream_topic("bybit", "book", symbol), ob_metrics)
 
     def handle_ohlcv(self, message):
         pass
