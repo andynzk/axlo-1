@@ -1,16 +1,16 @@
 from contextlib import asynccontextmanager
 import os
+from typing import Annotated
 
-from app.middleware.cache import redis
+from app.middleware.cache import redis, to_stream_topic
 from app.middleware.gateway import APIGateway
-from app.models.data import MarketState, NewMarket
+from app.models.data import DataResponse, MarketState, NewMarket
 
 from dotenv import load_dotenv 
 
 load_dotenv()
 
-from fastapi import FastAPI
-from fastapi import status
+from fastapi import FastAPI, Path, status
 
 api_gateway = APIGateway()
 
@@ -105,3 +105,34 @@ def get_exchanges():
     """Serves the exchanges currently supported by the application."""
     return {"code": status.HTTP_200_OK,
             "exchanges": list(api_gateway.exchanges)}
+
+@app.get("/api/v1/metrics/{exchange}/{event}/{market}",
+         response_model=DataResponse,
+         response_model_exclude_unset=True)
+async def get_metrics(exchange: Annotated[str, Path(title="The name of the exchange, eg bybit")],
+                      event: Annotated[str, Path(title="The event type on the exchange, eg book")],
+                      market: Annotated[str,Path(title="The market of interest, eg BTC-USDT")]):
+    response = DataResponse(status="success", code=status.HTTP_200_OK)
+    if not (exchange in list(api_gateway.exchanges) and
+            market in api_gateway.exchanges[exchange].symbols):
+        response.status = "failed"
+        response.code = status.HTTP_404_NOT_FOUND
+        response.detail = "The exchange and/or the market is not supported"
+        return response
+
+    stream_events = to_stream_topic(exchange, event, market)
+    try:
+        stats = redis.get_descriptive_stats(stream_events)
+    except (ConnectionError, TimeoutError):
+        response.status = "failed"
+        response.code = status.HTTP_503_SERVICE_UNAVAILABLE
+        response.detail = "Could not connect to cache. Try again later."
+    except Exception:
+        response.status = "failed"
+        response.code = status.HTTP_503_SERVICE_UNAVAILABLE
+        response.detail = "An error occured. Try again later."
+    else:
+        # Enrich response with input
+        stats.update(exchange=exchange, event=event, market=market)
+        response.data = stats
+    return response

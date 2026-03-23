@@ -43,3 +43,33 @@ string processOrderBook(const std::string& data) {
     }
     return serialized_om;
 }
+
+AggregateStats computeDescriptiveStats(const vector<string>& data) {
+    if (data.empty())
+        return {};
+    MarketData::OutputMetrics m;
+    // sanity check
+    m.Clear();
+    m.ParseFromString(data.front());
+    // set variables from first decoded message
+    double lastBid = m.best_bid(), lastAsk = m.best_ask();
+    double minSpread = 100.0, maxSpread = 0.0;
+    int bidImbalance = 0, askImbalance = 0;
+    for (const auto& d : data) {
+        // reset fields before next message
+        m.Clear();
+        m.ParseFromString(d);
+        // liquidity imbalance over time
+        m.total_depth_bids() > m.total_depth_asks() ? bidImbalance++ : askImbalance++;
+        // spread evolution over time
+        double spread = 1 - (m.best_bid() / m.best_ask());
+        minSpread = std::min(minSpread, spread);
+        maxSpread = std::max(maxSpread, spread);
+    }
+    // use data of the last message from iteration
+    double firstBid = m.best_bid(), firstAsk = m.best_ask();
+    // evolution of bid and ask over time
+    double bidEvolution = (lastBid / firstBid) - 1.0;
+    double askEvolution = (lastAsk / firstAsk) - 1.0;
+    return {bidEvolution, askEvolution, minSpread, maxSpread, bidImbalance, askImbalance};
+}

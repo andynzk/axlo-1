@@ -17,3 +17,10 @@ class MarketState(Enum):
     NOT_FOUND = "not found"
     REMOVED = "success"
     NOT_REMOVED = "failed"
+
+class DataResponse(BaseModel):
+    status: str
+    code: int
+    data: dict | list = None
+    detail: str = None
+    error: dict = None
