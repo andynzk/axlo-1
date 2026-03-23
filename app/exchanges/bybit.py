@@ -73,6 +73,7 @@ class Bybit(exchange.Exchange):
         return None
 
     async def shutdown(self) -> None:
+        """Teardown routine"""
         for topic in self.subscriptions:
             try:
                 self.ws.unsubscribe(topic)
@@ -85,6 +86,7 @@ class Bybit(exchange.Exchange):
         return None
 
     async def add_market_streams(self, market: str) -> MarketState:
+        """Subscribe to all active events for a new market"""
         market = market.upper().replace("/", "")
         if market in self.symbols:
             return MarketState.EXISTING
@@ -111,7 +113,5 @@ class Bybit(exchange.Exchange):
         except metrics.MetricsValueError as e:
             logger.error("Metrics error: %s", e)
         else:
-            redis.push_to_stream(to_stream_topic("bybit", "book", symbol), ob_metrics)
-
-    def handle_ohlcv(self, message):
-        pass
+            stream_event = to_stream_topic("bybit", "book", symbol)
+            redis.push_to_stream(stream_event, ob_metrics)

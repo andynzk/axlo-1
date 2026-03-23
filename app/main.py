@@ -32,58 +32,64 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan, version="0.0.1")
 
-@app.get("/api/v1/topics/")
+@app.get("/api/v1/topics/",
+        response_model=DataResponse,
+        response_model_exclude_unset=True)
 async def get_topics():
     """Serves the topics currently being listened to by the application."""
-    return {"code": status.HTTP_200_OK,
-            "topics": list(api_gateway.events)}
+    response = DataResponse(status="success", code=status.HTTP_200_OK, data=api_gateway.events)
+    return response
 
-@app.get("/api/v1/symbols/")
+@app.get("/api/v1/symbols/",
+        response_model=DataResponse,
+        response_model_exclude_unset=True)
 async def get_symbols(exchange:str|None=None):
-    if exchange:
-        ex_obj = api_gateway.exchanges.get(exchange, None)
-        response = list(ex_obj.symbols) if ex_obj else []
+    response = DataResponse(status="success", code=status.HTTP_200_OK)
+    if not exchange:
+        # return symbols on all exchanges
+        symbols = {name: exch.symbols for name, exch in api_gateway.exchanges.items()}
     else:
-        response = {name: exch.symbols for name, exch in api_gateway.exchanges.items()}
+        # filter symbols per exchange
+        symbols = list(api_gateway.exchanges[exchange].symbols)
+    response.data = symbols
+    return response
 
-    return {"code": status.HTTP_200_OK,
-            "symbols": response}
-
-@app.post("/api/v1/symbols")
+@app.post("/api/v1/symbols/",
+        response_model=DataResponse,
+        response_model_exclude_unset=True)
 async def add_market(market: NewMarket):
+    response = DataResponse(status="success", code=status.HTTP_200_OK)
     exchange = api_gateway.exchanges.get(market.exchange, None)
     if exchange is None:
-        return {
-            "status": MarketState.NOT_ADDED.value,
-            "code": status.HTTP_400_BAD_REQUEST,
-            "msg": f"Unsupported exchange: {market.exchange}"}
-
+        response.status = MarketState.NOT_ADDED.value
+        response.code = status.HTTP_400_BAD_REQUEST
+        response.detail = f"Unsupported exchange: {market.exchange}"
+        return response
     try:
         market_state = await exchange.add_market_streams(market.name)
     except Exception:
-        market_state = MarketState.NOT_ADDED
-        code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        response.status = MarketState.NOT_ADDED.value
+        response.code = status.HTTP_503_SERVICE_UNAVAILABLE
+        response.detail = "An error occured. Try again later"
     else:
         # 200: exchange already tracks the market
         # 201: exchange starts tracking the market
-        code = status.HTTP_201_CREATED if market_state.ADDED else status.HTTP_200_OK
+        response.code = status.HTTP_201_CREATED if market_state.ADDED else status.HTTP_200_OK
+    return response
 
-    market_data = market.model_dump()
-    market_data.update({"status": market_state.value,
-                        "code": code})
-    return market_data
-
-@app.delete("/api/v1/symbols/{symbol}")
+@app.delete("/api/v1/symbols/{symbol}",
+            response_model=DataResponse,
+            response_model_exclude_unset=True)
 async def remove_symbol(symbol: str, exchange:str|None=None):
+    response = DataResponse(status="success", code=status.HTTP_200_OK)
     exchanges = api_gateway.exchanges
     if exchange:
         exchanges &= {exchange}
     if not exchanges:
-        return {"result": "ok",
-                "status": "failed",
-                "code": status.HTTP_400_BAD_REQUEST,
-                "msg": "Unsupported exchange or no exchange"}
-
+        response.status = "failed"
+        response.code = status.HTTP_400_BAD_REQUEST
+        response.detail = "Unsupported exchange or no exchange"
+        return response
     data = {}
     for name in exchanges:
         market_state = await api_gateway.exchanges[name].unsubscribe_topic(symbol)
@@ -96,15 +102,18 @@ async def remove_symbol(symbol: str, exchange:str|None=None):
             code = status.HTTP_500_INTERNAL_SERVER_ERROR
         # unexpected error
         data[name] = {"status": market_state.value, "code": code}
+    response.data = [data]
+    return response
 
-    return {"result": "ok",
-            "data": [data]}
-
-@app.get("/api/v1/exchanges/")
+@app.get("/api/v1/exchanges/",
+        response_model=DataResponse,
+        response_model_exclude_unset=True)
 def get_exchanges():
     """Serves the exchanges currently supported by the application."""
-    return {"code": status.HTTP_200_OK,
-            "exchanges": list(api_gateway.exchanges)}
+    response = DataResponse(status="success",
+                            code=status.HTTP_200_OK,
+                            data=list(api_gateway.exchanges))
+    return response
 
 @app.get("/api/v1/metrics/{exchange}/{event}/{market}",
          response_model=DataResponse,
