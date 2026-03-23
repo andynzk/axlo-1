@@ -4,6 +4,9 @@ import metrics
 
 from redis import ConnectionError, DataError, Redis
 
+# https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook#depths
+LAST_ORDERS_COUNT = 50*60*5 # 5 min
+
 def to_stream_topic(exchange: str, event: str, symbol: str) -> str:
     return ":".join([exchange, event, symbol]).upper()
 
@@ -36,18 +39,17 @@ class RedisLayer:
         """Push a protobuf message to the cache"""
         response = b''
         try:
-            response = self.client.xadd(stream_topic, {"data": data})
+            # maintain 10 minutes worth of stream events
+            response = self.client.xadd(stream_topic, {"data": data}, maxlen=LAST_ORDERS_COUNT*2)
         except DataError:
             print(f"Could not push data to topic {stream_topic}")
         return response
 
-    def get_descriptive_stats(self, topic: str, start_ts: str, end_ts: str) -> dict | None:
-        """Return descriptive statistics of stream events
-        for a time interval in UNIX milliseconds
-        """
+    def get_descriptive_stats(self, topic: str) -> dict | None:
+        """Return descriptive statistics for the last 5 minutes"""
         results = []
         try:
-            results = self.client.xrange(topic, start_ts, end_ts)
+            results = self.client.xrevrange(topic, "+", "-", count=LAST_ORDERS_COUNT)
         except (ConnectionError, TimeoutError) as e:
             raise e
         if not results:
