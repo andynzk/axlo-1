@@ -47,7 +47,14 @@ COPY --from=builder /app/packages/market_pb2.py /app/packages/
 ENV PATH="/opt/venv/bin:$PATH"
 ENV PYTHONPATH="${PYTHONPATH}:/app/packages/build:/app/packages"
 ENV PYTHONDONTWRITEBYTECODE=1
+# logs in real-time
 ENV PYTHONUNBUFFERED=1
+# system level optimization
+ENV PYTHONOPTIMIZE=1
+# can be overriden by YML file
+ENV EXCHANGES=bybit
+ENV TOPICS=book
+ENV SYMBOLS=BTC/USDT
 
 ARG UID=10001
 RUN adduser --disabled-password --gecos "" --home "/nonexistent" \
@@ -63,4 +70,4 @@ USER appuser
 EXPOSE 8000
 
 # Run the application.
-CMD ["fastapi", "dev", "app/main.py"]
+CMD ["fastapi", "dev", "app/main.py", "--host", "0.0.0.0"]
